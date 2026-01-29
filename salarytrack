@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>薪水存钱罐 - 定制版</title>
+    <meta name="description" content="一个简单的薪水追踪器，可视化你的收入过程">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+        }
+
+        .container {
+            max-width: 900px;
+            width: 100%;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            align-items: start;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                grid-template-columns: 1fr;
+                gap: 15px;
+            }
+        }
+
+        /* 卡片通用样式 */
+        .card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 24px;
+            padding: 25px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+            display: flex;
+            flex-direction: column;
+            border: 1px solid rgba(255,255,255,0.5);
+            transition: transform 0.3s ease;
+        }
+        
+        /* 左侧主控面板 */
+        .main-panel {
+            min-height: 400px;
+        }
+
+        h1 {
+            text-align: center;
+            color: #5a67d8;
+            margin-bottom: 20px;
+            font-size: 24px;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+        }
+
+        .settings-group {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 16px;
+            margin-bottom: 20px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .input-group {
+            margin-bottom: 12px;
+        }
+
+        .input-group:last-child {
+            margin-bottom: 0;
+        }
+
+        .input-row {
+            display: flex;
+            gap: 10px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 6px;
+            color: #4a5568;
+            font-weight: 600;
+            font-size: 13px;
+        }
+
+        input[type="number"], input[type="text"] {
+            width: 100%;
+            padding: 10px 12px;
+            border: 2px solid #e2e8f0;
+            border-radius: 10px;
+            font-size: 15px;
+            transition: all 0.3s;
+            background: #fff;
+        }
+
+        input[type="number"]:focus, input[type="text"]:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        /* 薪资详情展示 */
+        .rates-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 20px;
+            background: #ebf4ff;
+            padding: 15px;
+            border-radius: 16px;
+        }
+
+        .rate-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 8px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.2s;
+            position: relative;
+        }
+
+        .rate-item:hover {
+            background: rgba(255,255,255,0.5);
+        }
+
+        .rate-label {
+            font-size: 12px;
+            color: #718096;
+            margin-bottom: 2px;
+            pointer-events: none;
+        }
+
+        .rate-value {
+            font-weight: 700;
+            color: #4c51bf;
+            font-size: 13px;
+            font-variant-numeric: tabular-nums;
+            pointer-events: none;
+        }
+
+        /* 提示气泡 */
+        .tooltip-bubble {
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #2d3748;
+            color: white;
+            padding: 6px 10px;
+            border-radius: 6px;
+            font-size: 11px;
+            white-space: nowrap;
+            z-index: 10;
+            margin-bottom: 8px;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.2s;
+            pointer-events: none;
+        }
+        
+        .tooltip-bubble::after {
+            content: '';
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            border: 5px solid transparent;
+            border-top-color: #2d3748;
+        }
+
+        .rate-item.show-tooltip .tooltip-bubble {
+            opacity: 1;
+            visibility: visible;
+            transform: translateX(-50%) translateY(-2px);
+        }
+
+        /* 存钱罐视觉部分 */
+        .visual-area {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 10px 0 20px;
+        }
+
+        .piggy-wrapper {
+            position: relative;
+            width: 140px;
+            height: 140px;
+            margin-bottom: 15px;
+        }
+
+        .piggy-circle {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            border: 4px solid #667eea;
+            background: white;
+            position: relative;
+            overflow: hidden;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.05);
+            z-index: 1;
+        }
+
+        .liquid {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(to top, #ffd700 0%, #f6ad55 100%);
+            height: 0%;
+            transition: height 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            opacity: 0.8;
+        }
+        
+        .liquid::after {
+            content: "";
+            position: absolute;
+            top: -10px;
+            left: 0;
+            width: 200%;
+            height: 20px;
+            background: inherit;
+            border-radius: 50%;
+            opacity: 0.5;
+            animation: wave 3s linear infinite;
+        }
+
+        @keyframes wave {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-50%); }
+        }
+
+        .amount-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 2;
+            text-align: center;
+            width: 100%;
+        }
+
+        .amount-overlay .currency {
+            font-size: 14px;
+            color: #718096;
+            font-weight: 600;
+        }
+
+        .amount-overlay .big-number {
+            font-size: 24px;
+            font-weight: 800;
+            color: #2d3748;
+            text-shadow: 0 2px 4px rgba(255,255,255,0.8);
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* 按钮组 */
+        .controls {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            width: 100%;
+        }
+
+        button {
+            padding: 12px;
+            border: none;
+            border-radius: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 14px;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+            box-shadow: 0 4px 14px rgba(102, 126, 234, 0.3);
+        }
+        .btn-primary:hover { background: #5a67d8; transform: translateY(-1px); }
+        .btn-primary:active { transform: translateY(0); }
+
+        .btn-danger {
+            background: #fc8181;
+            color: white;
+            box-shadow: 0 4px 14px rgba(252, 129, 129, 0.3);
+        }
+        .btn-danger:hover { background: #f56565; }
+
+        .btn-secondary {
+            background: #edf2f7;
+            color: #4a5568;
+        }
+        .btn-secondary:hover { background: #e2e8f0; }
+
+        .btn-hidden { display: none; }
+
+        /* 右侧清单 */
+        .receipt-panel {
+            height: 100%;
+            max-height: 600px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .receipt-header {
+            border-bottom: 2px dashed #cbd5e0;
+            padding-bottom: 15px;
+            margin-bottom: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+        }
+
+        .receipt-title {
+            font-size: 18px;
+            font-weight: 700;
+            color: #2d3748;
+        }
+
+        .goal-list {
+            flex: 1;
+            overflow-y: auto;
+            padding-right: 5px;
+        }
+
+        .goal-list::-webkit-scrollbar { width: 6px; }
+        .goal-list::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 3px; }
+        .goal-list::-webkit-scrollbar-thumb { background: #cbd5e0; border-radius: 3px; }
+
+        .goal-item {
+            background: #fff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 12px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            transition: all 0.3s;
+        }
+
+        .goal-item.affordable {
+            border-color: #48bb78;
+            background: #f0fff4;
+            box-shadow: 0 4px 12px rgba(72, 187, 120, 0.15);
+            transform: scale(1.02);
+        }
+
+        .goal-item.completed {
+            opacity: 0.6;
+            background: #f7fafc;
+            border-color: #edf2f7;
+        }
+        
+        .goal-item.completed .goal-name {
+            text-decoration: line-through;
+        }
+
+        .checkbox-wrapper {
+            position: relative;
+            width: 20px;
+            height: 20px;
+        }
+        
+        .goal-checkbox {
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+        }
+
+        .goal-details {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .goal-name {
+            font-weight: 600;
+            color: #2d3748;
+            font-size: 14px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .goal-price {
+            color: #718096;
+            font-size: 12px;
+            margin-top: 2px;
+        }
+
+        .delete-btn {
+            background: transparent;
+            color: #cbd5e0;
+            padding: 5px;
+            font-size: 16px;
+        }
+        .delete-btn:hover { color: #fc8181; background: transparent; }
+
+        .empty-state {
+            text-align: center;
+            color: #a0aec0;
+            margin-top: 40px;
+            font-size: 14px;
+        }
+
+        .text-fade { animation: fadeIn 0.5s; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 左侧：存钱罐与控制 -->
+        <div class="card main-panel">
+            <h1>💸 薪水存钱罐</h1>
+            
+            <div class="settings-group">
+                <div class="input-group">
+                    <label for="annualSalary">年薪 (税后/到手)</label>
+                    <input type="number" id="annualSalary" placeholder="例如：200000">
+                </div>
+                <!-- 2. 新增：工作时长设置 -->
+                <div class="input-row">
+                    <div class="input-group" style="flex:1">
+                        <label for="workDays">工作天数/年</label>
+                        <input type="number" id="workDays" value="250" placeholder="250">
+                    </div>
+                    <div class="input-group" style="flex:1">
+                        <label for="workHours">工作时长/日</label>
+                        <input type="number" id="workHours" value="8" placeholder="8">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 薪资详情，3. 点击显示计算公式 -->
+            <div class="rates-grid" id="ratesDisplay" style="display:none;">
+                <div class="rate-item" onclick="toggleTooltip(this)">
+                    <span class="rate-label">日薪</span>
+                    <span class="rate-value" id="dailyRate">--</span>
+                    <div class="tooltip-bubble">年薪 ÷ 工作天数</div>
+                </div>
+                <div class="rate-item" onclick="toggleTooltip(this)">
+                    <span class="rate-label">时薪</span>
+                    <span class="rate-value" id="hourlyRate">--</span>
+                    <div class="tooltip-bubble">日薪 ÷ 日工作时长</div>
+                </div>
+                <div class="rate-item" onclick="toggleTooltip(this)">
+                    <span class="rate-label">分薪</span>
+                    <span class="rate-value" id="minuteRate">--</span>
+                    <div class="tooltip-bubble">时薪 ÷ 60</div>
+                </div>
+                <div class="rate-item" onclick="toggleTooltip(this)">
+                    <span class="rate-label">秒薪</span>
+                    <span class="rate-value" id="secondRate">--</span>
+                    <div class="tooltip-bubble">分薪 ÷ 60</div>
+                </div>
+            </div>
+
+            <div class="visual-area">
+                <div class="piggy-wrapper">
+                    <div class="piggy-circle">
+                        <div class="liquid" id="moneyFill"></div>
+                    </div>
+                    <div class="amount-overlay">
+                        <div class="currency">当前收益</div>
+                        <div class="big-number" id="amountDisplay">0.00</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="controls">
+                <button class="btn-primary" id="startBtn">开始赚钱</button>
+                <button class="btn-danger btn-hidden" id="stopBtn">暂停一下</button>
+                <button class="btn-secondary" id="resetBtn">重置</button>
+            </div>
+        </div>
+
+        <!-- 右侧：愿望清单 -->
+        <div class="card receipt-panel">
+            <div class="receipt-header">
+                <div class="receipt-title">🛒 愿望清单</div>
+                <div style="font-size:12px; color:#718096">已完成: <span id="completedCount" style="font-weight:bold; color:#667eea">0</span></div>
+            </div>
+
+            <div class="input-row" style="margin-bottom:15px">
+                <input type="text" id="goalName" placeholder="想买什么？" style="flex:2">
+                <input type="number" id="goalPrice" placeholder="价格" style="flex:1">
+            </div>
+            <button class="btn-primary" id="addGoalBtn" style="width:100%; margin-bottom:15px; padding: 10px;">添加愿望</button>
+
+            <div class="goal-list" id="goalList">
+                <div class="empty-state">
+                    <p>清单空空如也...</p>
+                    <p>添加一个目标来激励自己吧！</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'salary_tracker_v3_enhanced'; 
+
+        // --- 状态管理 ---
+        let state = {
+            annualSalary: 0,
+            workDays: 250,
+            workHours: 8,
+            rates: { daily: 0, hourly: 0, minute: 0, second: 0 },
+            currentAmount: 0,
+            accumulatedTime: 0, // 秒
+            isRunning: false,
+            startTime: null,
+            goals: []
+        };
+        
+        let animationFrame = null;
+
+        // --- DOM 元素 ---
+        const els = {
+            input: document.getElementById('annualSalary'),
+            daysInput: document.getElementById('workDays'),
+            hoursInput: document.getElementById('workHours'),
+            rates: {
+                container: document.getElementById('ratesDisplay'),
+                daily: document.getElementById('dailyRate'),
+                hourly: document.getElementById('hourlyRate'),
+                minute: document.getElementById('minuteRate'),
+                second: document.getElementById('secondRate')
+            },
+            display: {
+                amount: document.getElementById('amountDisplay'),
+                fill: document.getElementById('moneyFill')
+            },
+            btn: {
+                start: document.getElementById('startBtn'),
+                stop: document.getElementById('stopBtn'),
+                reset: document.getElementById('resetBtn'),
+                add: document.getElementById('addGoalBtn')
+            },
+            goal: {
+                name: document.getElementById('goalName'),
+                price: document.getElementById('goalPrice'),
+                list: document.getElementById('goalList'),
+                count: document.getElementById('completedCount')
+            }
+        };
+
+        // --- 核心逻辑 ---
+
+        const formatMoney = (num) => {
+            return num.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        };
+        
+        const formatMicroMoney = (num) => {
+            return num.toLocaleString('zh-CN', { minimumFractionDigits: 4, maximumFractionDigits: 6 });
+        };
+
+        // 3. 点击显示气泡逻辑
+        window.toggleTooltip = function(element) {
+            // 先关闭其他
+            document.querySelectorAll('.rate-item').forEach(el => {
+                if(el !== element) el.classList.remove('show-tooltip');
+            });
+            // 切换当前
+            element.classList.toggle('show-tooltip');
+            
+            // 2秒后自动消失
+            if(element.classList.contains('show-tooltip')) {
+                setTimeout(() => {
+                    element.classList.remove('show-tooltip');
+                }, 3000);
+            }
+        }
+
+        function calculateRates() {
+            const salary = parseFloat(els.input.value);
+            const days = parseFloat(els.daysInput.value) || 250;
+            const hours = parseFloat(els.hoursInput.value) || 8;
+
+            if (!salary || salary <= 0) {
+                state.annualSalary = 0;
+                els.rates.container.style.display = 'none';
+                return false;
+            }
+
+            state.annualSalary = salary;
+            state.workDays = days;
+            state.workHours = hours;
+
+            state.rates.daily = salary / days;
+            state.rates.hourly = state.rates.daily / hours;
+            state.rates.minute = state.rates.hourly / 60;
+            state.rates.second = state.rates.minute / 60;
+
+            els.rates.daily.textContent = `¥${formatMoney(state.rates.daily)}`;
+            els.rates.hourly.textContent = `¥${formatMoney(state.rates.hourly)}`;
+            els.rates.minute.textContent = `¥${formatMicroMoney(state.rates.minute)}`;
+            els.rates.second.textContent = `¥${formatMicroMoney(state.rates.second)}`;
+            
+            els.rates.container.style.display = 'grid';
+            els.rates.container.classList.add('text-fade');
+            return true;
+        }
+
+        function updateDisplay() {
+            els.display.amount.textContent = formatMoney(state.currentAmount);
+
+            let percentage = 0;
+            if (state.rates.daily > 0) {
+                percentage = (state.currentAmount / state.rates.daily) * 100;
+                percentage = Math.min(percentage, 100);
+            }
+            els.display.fill.style.height = `${percentage}%`;
+
+            checkAffordableGoals();
+        }
+
+        function animate(timestamp) {
+            if (!state.isRunning) return;
+
+            if (!state.startTime) state.startTime = timestamp;
+            const elapsedSinceStart = (timestamp - state.startTime) / 1000;
+            
+            state.currentAmount = (state.accumulatedTime + elapsedSinceStart) * state.rates.second;
+            
+            const spentAmount = state.goals
+                .filter(g => g.completed)
+                .reduce((sum, g) => sum + g.price, 0);
+            
+            state.currentAmount -= spentAmount;
+            
+            if (state.currentAmount < 0) state.currentAmount = 0;
+
+            updateDisplay();
+            animationFrame = requestAnimationFrame(animate);
+        }
+
+        function start() {
+            if (!calculateRates()) {
+                els.input.focus();
+                alert('老板，先输入年薪才能开始赚钱呀！');
+                return;
+            }
+
+            state.isRunning = true;
+            state.startTime = null;
+            
+            els.btn.start.classList.add('btn-hidden');
+            els.btn.stop.classList.remove('btn-hidden');
+            
+            // 禁用所有输入
+            els.input.disabled = true;
+            els.daysInput.disabled = true;
+            els.hoursInput.disabled = true;
+
+            animationFrame = requestAnimationFrame(animate);
+        }
+
+        function stop() {
+            state.isRunning = false;
+            if (state.startTime) {
+                const now = performance.now();
+                state.accumulatedTime += (now - state.startTime) / 1000;
+            }
+            state.startTime = null;
+
+            if (animationFrame) cancelAnimationFrame(animationFrame);
+
+            els.btn.start.textContent = '继续赚钱';
+            els.btn.start.classList.remove('btn-hidden');
+            els.btn.stop.classList.add('btn-hidden');
+        }
+
+        function reset() {
+            stop();
+            state.currentAmount = 0;
+            state.accumulatedTime = 0;
+            state.startTime = null;
+            
+            // 启用输入
+            els.input.disabled = false;
+            els.daysInput.disabled = false;
+            els.hoursInput.disabled = false;
+
+            els.btn.start.textContent = '开始赚钱';
+            
+            state.goals.forEach(g => g.completed = false);
+            saveGoals();
+            renderGoals();
+            updateDisplay();
+        }
+
+        // --- 目标清单逻辑 ---
+
+        function addGoal() {
+            const name = els.goal.name.value.trim();
+            const price = parseFloat(els.goal.price.value);
+
+            if (!name || !price || price <= 0) {
+                alert('请输入有效的名称和价格');
+                return;
+            }
+
+            const newGoal = {
+                id: Date.now(),
+                name,
+                price,
+                completed: false
+            };
+
+            state.goals.push(newGoal);
+            els.goal.name.value = '';
+            els.goal.price.value = '';
+            
+            saveGoals();
+            renderGoals();
+        }
+
+        function toggleGoal(id) {
+            const goal = state.goals.find(g => g.id === id);
+            if (!goal) return;
+
+            if (!goal.completed) {
+                // 尝试购买
+                if (state.currentAmount >= goal.price) {
+                    goal.completed = true;
+                    if (!state.isRunning) {
+                         state.currentAmount -= goal.price;
+                         updateDisplay();
+                    }
+                } else {
+                    // 1. 修复：余额不足处理逻辑
+                    alert(`余额不足！还差 ¥${formatMoney(goal.price - state.currentAmount)}`);
+                    // 关键：强制重新渲染列表，将勾选框复原
+                    renderGoals();
+                    return; 
+                }
+            } else {
+                goal.completed = false;
+                if (!state.isRunning) {
+                    state.currentAmount += goal.price;
+                    updateDisplay();
+                }
+            }
+
+            saveGoals();
+            renderGoals();
+        }
+
+        function deleteGoal(id) {
+            state.goals = state.goals.filter(g => g.id !== id);
+            saveGoals();
+            renderGoals();
+            if (!state.isRunning) updateDisplay();
+        }
+
+        function checkAffordableGoals() {
+            const items = document.querySelectorAll('.goal-item');
+            items.forEach(item => {
+                const price = parseFloat(item.dataset.price);
+                const isCompleted = item.classList.contains('completed');
+                
+                if (!isCompleted && state.currentAmount >= price) {
+                    item.classList.add('affordable');
+                } else {
+                    item.classList.remove('affordable');
+                }
+            });
+        }
+
+        function renderGoals() {
+            const list = els.goal.list;
+            const completedCount = state.goals.filter(g => g.completed).length;
+            els.goal.count.textContent = completedCount;
+
+            if (state.goals.length === 0) {
+                list.innerHTML = `
+                    <div class="empty-state">
+                        <p>清单空空如也...</p>
+                        <p style="font-size:12px; margin-top:5px">添加一个目标来激励自己吧！</p>
+                    </div>`;
+                return;
+            }
+
+            list.innerHTML = state.goals.map(goal => `
+                <div class="goal-item ${goal.completed ? 'completed' : ''}" data-price="${goal.price}">
+                    <div class="checkbox-wrapper">
+                        <input type="checkbox" 
+                               class="goal-checkbox" 
+                               ${goal.completed ? 'checked' : ''}
+                               onchange="toggleGoal(${goal.id})">
+                    </div>
+                    <div class="goal-details">
+                        <div class="goal-name" title="${goal.name}">${goal.name}</div>
+                        <div class="goal-price">¥${formatMoney(goal.price)}</div>
+                    </div>
+                    <button class="delete-btn" onclick="deleteGoal(${goal.id})">×</button>
+                </div>
+            `).join('');
+            
+            checkAffordableGoals();
+        }
+
+        function saveGoals() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state.goals));
+        }
+
+        function loadGoals() {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (saved) {
+                try {
+                    state.goals = JSON.parse(saved);
+                    renderGoals();
+                } catch (e) {
+                    state.goals = [];
+                }
+            }
+        }
+
+        // --- 事件绑定 ---
+        els.btn.start.addEventListener('click', start);
+        els.btn.stop.addEventListener('click', stop);
+        els.btn.reset.addEventListener('click', reset);
+        els.btn.add.addEventListener('click', addGoal);
+        
+        window.toggleGoal = toggleGoal;
+        window.deleteGoal = deleteGoal;
+
+        els.goal.price.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') addGoal();
+        });
+
+        // 监听所有输入框变化
+        [els.input, els.daysInput, els.hoursInput].forEach(el => {
+            el.addEventListener('input', () => {
+                if (!state.isRunning) calculateRates();
+            });
+        });
+
+        // 初始化
+        loadGoals();
+
+    </script>
+</body>
+</html>
